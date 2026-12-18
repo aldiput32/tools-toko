@@ -1,0 +1,801 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Pusat Tools &middot; Toko (Online GitHub)</title>
+<style>
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0;height:100%}
+  body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#0f172a;background:#f1f5f9}
+  #app{height:100%;display:flex;flex-direction:column}
+
+  /* ===== HOME ===== */
+  #home{flex:1;overflow:auto}
+  .credit-bar{background:#090f1d;color:#cbd5e1;text-align:center;font-size:12.5px;padding:8px 16px;border-bottom:1px solid rgba(255,255,255,.08);letter-spacing:.02em}
+  .credit-bar strong{color:#fff;font-weight:700}
+  .credit-bar a{color:#93c5fd;text-decoration:none}
+  .credit-bar a:hover{text-decoration:underline}
+
+  .hero{position:relative;padding:48px 24px 92px;background:linear-gradient(135deg,#0f172a 0%,#1e293b 55%,#334155 100%);color:#fff;text-align:center;overflow:hidden}
+  .hero:after{content:'';position:absolute;left:0;right:0;bottom:-1px;height:48px;background:#f1f5f9;border-radius:50% 50% 0 0/100% 100% 0 0}
+  .hero .badge{display:inline-block;font-size:12px;letter-spacing:.14em;text-transform:uppercase;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.2);padding:6px 14px;border-radius:999px;margin-bottom:16px}
+  .hero h1{margin:0 0 10px;font-size:34px;font-weight:800;letter-spacing:-.5px}
+  .hero p{margin:0 auto;max-width:560px;font-size:15px;line-height:1.6;color:#cbd5e1}
+
+  /* ===== GITHUB SYNC BAR ===== */
+  .gh-bar{margin:18px auto 0;max-width:740px;display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:8px;background:rgba(15,23,42,.55);border:1px solid rgba(255,255,255,.18);border-radius:14px;padding:10px 14px;position:relative;z-index:2}
+  .gh-pill{font-size:12.5px;font-weight:600;color:#e2e8f0;background:rgba(255,255,255,.08);padding:5px 11px;border-radius:999px;display:inline-flex;align-items:center;gap:6px}
+  .gh-pill.ok{background:rgba(22,163,74,.25);color:#bbf7d0;border:1px solid rgba(74,222,128,.35)}
+  .gh-pill.warn{background:rgba(217,119,6,.25);color:#fde68a;border:1px solid rgba(251,191,36,.35)}
+  .gh-pill.err{background:rgba(220,38,38,.28);color:#fecaca;border:1px solid rgba(248,113,113,.4)}
+  .gh-btn{cursor:pointer;border:1px solid rgba(255,255,255,.22);background:rgba(255,255,255,.1);color:#fff;font:inherit;font-size:12.5px;font-weight:600;padding:6px 12px;border-radius:9px;transition:background .15s ease}
+  .gh-btn:hover{background:rgba(255,255,255,.2)}
+  .gh-btn.primary{background:#2563eb;border-color:#3b82f6}
+  .gh-btn.primary:hover{background:#1d4ed8}
+  .gh-btn.green{background:#16a34a;border-color:#22c55e}
+  .gh-btn.green:hover{background:#15803d}
+  .gh-btn:disabled{opacity:.55;cursor:not-allowed}
+
+  /* ===== MODAL GITHUB ===== */
+  .gh-backdrop{position:fixed;inset:0;background:rgba(15,23,42,.62);display:none;align-items:center;justify-content:center;z-index:999;padding:16px}
+  .gh-backdrop.open{display:flex}
+  .gh-modal{width:100%;max-width:520px;background:#fff;color:#0f172a;border-radius:16px;padding:22px;box-shadow:0 24px 60px rgba(15,23,42,.38);max-height:92vh;overflow:auto}
+  .gh-modal h2{margin:0 0 6px;font-size:19px}
+  .gh-modal .sub{margin:0 0 14px;font-size:13px;color:#64748b;line-height:1.5}
+  .gh-field{margin-bottom:12px}
+  .gh-field label{display:block;font-size:12.5px;font-weight:700;color:#334155;margin-bottom:4px}
+  .gh-field input[type=text],.gh-field input[type=password]{width:100%;padding:9px 11px;border:1px solid #cbd5e1;border-radius:9px;font-size:13.5px;font-family:inherit}
+  .gh-row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .gh-chk{display:flex;align-items:center;gap:8px;font-size:13px;color:#334155;margin:8px 0;cursor:pointer}
+  .gh-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
+  .gh-actions button{padding:9px 14px;border-radius:9px;border:0;font:inherit;font-size:13.5px;font-weight:600;cursor:pointer}
+  .gh-a-save{background:#0f172a;color:#fff}
+  .gh-a-pull{background:#0284c7;color:#fff}
+  .gh-a-push{background:#16a34a;color:#fff}
+  .gh-a-close{background:#e2e8f0;color:#0f172a;margin-left:auto}
+  .gh-msg{margin-top:12px;padding:10px 12px;border-radius:9px;font-size:12.5px;line-height:1.5;background:#f8fafc;border:1px solid #e2e8f0;color:#334155;display:none}
+  .gh-msg.show{display:block}
+  .gh-msg.ok{background:#f0fdf4;border-color:#86efac;color:#166534}
+  .gh-msg.err{background:#fef2f2;border-color:#fca5a5;color:#991b1b}
+
+  .wrap{max-width:1040px;margin:0 auto;padding:0 22px 56px;position:relative;z-index:2}
+  .grid{margin-top:-44px;display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:20px}
+  .card{display:flex;flex-direction:column;text-align:left;cursor:pointer;background:#fff;border:1px solid #e2e8f0;border-radius:18px;padding:22px;box-shadow:0 10px 30px -12px rgba(15,23,42,.18);transition:transform .15s ease,box-shadow .15s ease,border-color .15s ease;font:inherit;color:inherit}
+  .card:hover{transform:translateY(-4px);box-shadow:0 18px 40px -14px rgba(15,23,42,.32);border-color:var(--a)}
+  .card:focus-visible{outline:3px solid var(--a);outline-offset:2px}
+  .card-ic{width:54px;height:54px;border-radius:14px;display:flex;align-items:center;justify-content:center;font-size:26px;color:#fff;background:linear-gradient(135deg,var(--a),var(--a2));margin-bottom:16px;box-shadow:0 8px 18px -6px var(--a)}
+  .card-body{flex:1}
+  .card-name{font-size:19px;font-weight:750;margin-bottom:3px}
+  .card-tag{font-size:12.5px;font-weight:600;color:var(--a);text-transform:uppercase;letter-spacing:.04em;margin-bottom:10px}
+  .card-desc{font-size:14px;line-height:1.55;color:#475569}
+  .card-go{margin-top:18px;font-weight:700;font-size:14px;color:var(--a);display:flex;align-items:center;gap:6px}
+  .card:hover .arr{transform:translateX(4px)}
+  .arr{display:inline-block;transition:transform .15s ease}
+  .foot{margin-top:34px;text-align:center;color:#94a3b8;font-size:12.5px;line-height:1.6}
+
+  /* ===== TOOL VIEW ===== */
+  #tool{flex:1;display:none;flex-direction:column;min-height:0}
+  .topbar{display:flex;align-items:center;gap:12px;padding:10px 16px;background:#0f172a;color:#fff;box-shadow:0 2px 10px rgba(15,23,42,.25);z-index:5;flex-wrap:wrap}
+  .back{display:inline-flex;align-items:center;gap:7px;cursor:pointer;border:1px solid rgba(255,255,255,.22);background:rgba(255,255,255,.06);color:#fff;font:inherit;font-size:14px;font-weight:600;padding:8px 14px;border-radius:10px;transition:background .15s ease}
+  .back:hover{background:rgba(255,255,255,.16)}
+  .crumb{display:flex;align-items:center;gap:8px;font-size:14px;color:#cbd5e1;min-width:0;flex:1}
+  .crumb b{color:#fff;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .crumb .sep{opacity:.5}
+  .top-gh{display:flex;align-items:center;gap:6px}
+  .frame-wrap{flex:1;min-height:0;background:#f1f5f9}
+  .toolframe{width:100%;height:100%;border:0;display:block;background:#fff}
+  .crumb-name{display:none}
+  @media(max-width:560px){.hero h1{font-size:27px}.hero{padding:38px 16px 86px}.gh-row2{grid-template-columns:1fr}}
+</style>
+<script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
+</head>
+<body>
+<div id="app">
+  <div id="home">
+    <div class="credit-bar">Credit: <strong>Ahmad Aldi Putera</strong> &middot; <a href="tel:085691430408">085691430408</a></div>
+    <header class="hero">
+      <div class="badge">Pusat Tools &middot; Online</div>
+      <h1>Dashboard Tools Toko</h1>
+      <p>Pilih salah satu tool di bawah untuk mulai. Semua berjalan online di browser dan data stok/promo bisa disimpan langsung ke repository GitHub kamu.</p>
+      <div class="gh-bar">
+        <span class="gh-pill warn" id="ghStatusBadge">&#9729;&#65039; GitHub: Belum diatur</span>
+        <button class="gh-btn" type="button" id="ghOpenBtn">&#9881;&#65039; Pengaturan</button>
+        <button class="gh-btn primary" type="button" id="ghPullBtn">&#11015;&#65039; Ambil Data</button>
+        <button class="gh-btn green" type="button" id="ghPushBtn">&#11014;&#65039; Simpan ke GitHub</button>
+      </div>
+    </header>
+    <div class="wrap">
+      <div class="grid">
+<button class="card" type="button" data-open="stok" style="--a:#2563eb;--a2:#1d4ed8">
+  <div class="card-ic">&#128230;</div>
+  <div class="card-body">
+    <div class="card-name">Bot Stok</div>
+    <div class="card-tag">Ringkas Stok per Artikel</div>
+    <div class="card-desc">Ringkas stok per artikel, rincian EAN &amp; Size, ringkasan per kategori &amp; brand, dan perbandingan antar hari.</div>
+  </div>
+  <div class="card-go">Buka <span class="arr">&rarr;</span></div>
+</button>
+<button class="card" type="button" data-open="hourly" style="--a:#059669;--a2:#047857">
+  <div class="card-ic">&#9201;&#65039;</div>
+  <div class="card-body">
+    <div class="card-name">Report Malam</div>
+    <div class="card-tag">Laporan Penjualan Malam</div>
+    <div class="card-desc">Gabungkan Sales Register, Daily Cash, &amp; Merchandise jadi laporan penjualan per jam.</div>
+  </div>
+  <div class="card-go">Buka <span class="arr">&rarr;</span></div>
+</button>
+<button class="card" type="button" data-open="sales" style="--a:#7c3aed;--a2:#6d28d9">
+  <div class="card-ic">&#128202;</div>
+  <div class="card-body">
+    <div class="card-name">Report Sales per Staff</div>
+    <div class="card-tag">Laporan Sales per Staff</div>
+    <div class="card-desc">Susun laporan sales dari file penjualan dengan cepat dan rapi.</div>
+  </div>
+  <div class="card-go">Buka <span class="arr">&rarr;</span></div>
+</button>
+<button class="card" type="button" data-open="reder" style="--a:#ea580c;--a2:#c2410c">
+  <div class="card-ic">&#128202;</div>
+  <div class="card-body">
+    <div class="card-name">REDER SRB MALAM</div>
+    <div class="card-tag">By Hours &middot; QTY SM wp03</div>
+    <div class="card-desc">Upload file Hourly dan MSR mentah untuk membuat laporan sales per jam, QTY, SM/Transaction, dan detail kategori.</div>
+    <div class="card-go">Buka <span class="arr">&rarr;</span></div>
+  </div>
+</button>
+<button class="card" type="button" data-open="icc" style="--a:#0891b2;--a2:#0e7490">
+  <div class="card-ic">&#9889;</div>
+  <div class="card-body">
+    <div class="card-name">ICC Report &amp; Auto-Fixer</div>
+    <div class="card-tag">Koreksi Barcode &amp; Database SPR</div>
+    <div class="card-desc">Auto-koreksi barcode TXT vs XLS Master SPR, ekspor data audit, selisih &amp; order, serta pembaca SPR mentah.</div>
+  </div>
+  <div class="card-go">Buka <span class="arr">&rarr;</span></div>
+</button>
+<button class="card" type="button" data-open="cash" style="--a:#0284c7;--a2:#0369a1">
+  <div class="card-ic">&#128179;</div>
+  <div class="card-body">
+    <div class="card-name">Daily Cash &amp; Payment Report</div>
+    <div class="card-tag">Laporan Cash, CC &amp; GV per Tanggal</div>
+    <div class="card-desc">Upload file dailycashcollectionuser mentah untuk melihat rekap Cash, Credit Card, GV, dan Other tiap tanggal.</div>
+  </div>
+  <div class="card-go">Buka <span class="arr">&rarr;</span></div>
+</button>
+<button class="card" type="button" data-open="promo" style="--a:#db2777;--a2:#be185d">
+  <div class="card-ic">&#127991;&#65039;</div>
+  <div class="card-body">
+    <div class="card-name">Cek Promo</div>
+    <div class="card-tag">P SM &middot; P RP &middot; P QTY</div>
+    <div class="card-desc">Upload file salesregisterdetail untuk melihat rekap otomatis P SM, P RP, dan P QTY (N, PROMO, SP).</div>
+  </div>
+  <div class="card-go">Buka <span class="arr">&rarr;</span></div>
+</button>
+<button class="card" type="button" data-open="promo_stok" style="--a:#16a34a;--a2:#15803d">
+  <div class="card-ic">&#128269;</div>
+  <div class="card-body">
+    <div class="card-name">Cek Artikel Promo</div>
+    <div class="card-tag">File Promo &times; File Stok</div>
+    <div class="card-desc">Upload file list promo (mis. Bundling Price) &amp; file stok toko untuk melihat artikel mana saja yang ikut promo.</div>
+  </div>
+  <div class="card-go">Buka <span class="arr">&rarr;</span></div>
+</button>
+<button class="card" type="button" data-open="scan_promo" style="--a:#0284c7;--a2:#0369a1">
+  <div class="card-ic">&#128247;</div>
+  <div class="card-body">
+    <div class="card-name">Scan Promo (Kamera / EAN)</div>
+    <div class="card-tag">Kamera &middot; Barcode EAN &middot; Artikel</div>
+    <div class="card-desc">Scan barcode pakai kamera atau ketik EAN / kode artikel untuk cek barang ikut promo apa tidak, nama promo, dan masa berlakunya.</div>
+  </div>
+  <div class="card-go">Buka <span class="arr">&rarr;</span></div>
+</button>
+<button class="card" type="button" data-open="cetak_barcode" style="--a:#4f46e5;--a2:#4338ca">
+  <div class="card-ic">&#128424;&#65039;</div>
+  <div class="card-body">
+    <div class="card-name">Cetak Barcode (EAN / Varian)</div>
+    <div class="card-tag">EAN-13 &middot; Code 128 &middot; Banyak Label</div>
+    <div class="card-desc">Ketik atau paste banyak EAN / Varian sekaligus (otomatis cari nama &amp; harga dari stok) jadi barcode tajam siap print.</div>
+  </div>
+  <div class="card-go">Buka <span class="arr">&rarr;</span></div>
+</button>
+      </div>
+      <div class="foot">Mendukung file .xls, .xlsx, .xlsm, .xlsb, .csv, .txt, dan .ods &middot; Versi Online GitHub Pages &middot; 10 Tool</div>
+    </div>
+  </div>
+
+  <div id="tool">
+    <div class="topbar">
+      <button class="back" type="button" id="backBtn">&larr; Menu</button>
+      <div class="crumb"><span>Pusat Tools</span> <span class="sep">/</span> <b id="toolTitle">&mdash;</b></div>
+      <div class="top-gh">
+        <button class="gh-btn primary" type="button" id="topGhPull" title="Ambil data terbaru dari GitHub">&#11015;&#65039; Ambil</button>
+        <button class="gh-btn green" type="button" id="topGhPush" title="Simpan data stok & promo ke GitHub">&#9729;&#65039; Simpan GitHub</button>
+      </div>
+    </div>
+    <div class="frame-wrap" id="frameWrap"></div>
+  </div>
+</div>
+
+<!-- MODAL PENGATURAN GITHUB -->
+<div class="gh-backdrop" id="ghModal">
+  <div class="gh-modal">
+    <h2>&#9729;&#65039; Penyimpanan Online GitHub</h2>
+    <p class="sub">Simpan &amp; sinkronkan data <b>Bot Stok</b> dan <b>Daftar Promo</b> langsung ke file JSON di repository GitHub agar bisa diakses dari HP/komputer mana saja. Token hanya disimpan di browser perangkat ini.</p>
+    <div class="gh-row2">
+      <div class="gh-field">
+        <label for="ghOwner">Username / Owner GitHub</label>
+        <input type="text" id="ghOwner" placeholder="contoh: ahmadaldi">
+      </div>
+      <div class="gh-field">
+        <label for="ghRepo">Nama Repository</label>
+        <input type="text" id="ghRepo" placeholder="contoh: tools-toko">
+      </div>
+    </div>
+    <div class="gh-row2">
+      <div class="gh-field">
+        <label for="ghBranch">Branch</label>
+        <input type="text" id="ghBranch" value="main" placeholder="main">
+      </div>
+      <div class="gh-field">
+        <label for="ghPath">Path File Database</label>
+        <input type="text" id="ghPath" value="data/toko_db.json" placeholder="data/toko_db.json">
+      </div>
+    </div>
+    <div class="gh-field">
+      <label for="ghToken">GitHub Personal Access Token (PAT) &mdash; <i>wajib untuk simpan / repo private</i></label>
+      <div style="display:flex;gap:6px">
+        <input type="password" id="ghToken" placeholder="ghp_... atau github_pat_...">
+        <button type="button" id="ghToggleTok" style="padding:0 12px;border:1px solid #cbd5e1;border-radius:9px;background:#f8fafc;cursor:pointer;font-size:12.5px">Lihat</button>
+      </div>
+    </div>
+    <label class="gh-chk"><input type="checkbox" id="ghAutoPull" checked> Auto-ambil data dari GitHub saat web dibuka</label>
+    <label class="gh-chk"><input type="checkbox" id="ghAutoPush"> Auto-simpan ke GitHub otomatis tiap ada perubahan stok / promo</label>
+    <div class="gh-actions">
+      <button type="button" class="gh-a-save" id="ghSaveCfg">&#128190; Simpan Pengaturan</button>
+      <button type="button" class="gh-a-pull" id="ghModalPull">&#11015;&#65039; Ambil Data</button>
+      <button type="button" class="gh-a-push" id="ghModalPush">&#11014;&#65039; Simpan ke GitHub</button>
+      <button type="button" class="gh-a-close" id="ghCloseBtn">Tutup</button>
+    </div>
+    <div class="gh-msg" id="ghModalMsg"></div>
+  </div>
+</div>
+
+<div hidden>
+<span class="crumb-name" data-name="stok">Bot Stok</span>
+<span class="crumb-name" data-name="hourly">Report Malam</span>
+<span class="crumb-name" data-name="sales">Report Sales per Staff</span>
+<span class="crumb-name" data-name="reder">REDER SRB MALAM by hours</span>
+<span class="crumb-name" data-name="icc">ICC Report &amp; Auto-Fixer</span>
+<span class="crumb-name" data-name="cash">Daily Cash &amp; Payment Report</span>
+<span class="crumb-name" data-name="promo">Cek Promo</span>
+<span class="crumb-name" data-name="promo_stok">Cek Artikel Promo</span>
+<span class="crumb-name" data-name="scan_promo">Scan Promo (Kamera / EAN)</span>
+<span class="crumb-name" data-name="cetak_barcode">Cetak Barcode (EAN / Varian)</span>
+</div>
+
+<script>
+var TOOL_HTML = null;
+var TOOL_LOADING = null;
+var CURRENT_TOOL = null;
+
+function parseToolHtmlFromSource(text) {
+  var marker = 'var TOOL_HTML = ';
+  var idx = text.indexOf(marker);
+  if (idx === -1) throw new Error('File TOOLTOKO3333v3.HTML tidak valid (TOOL_HTML tidak ditemukan).');
+  var start = idx + marker.length;
+  var end = text.indexOf('\n', start);
+  var line = (end === -1 ? text.slice(start) : text.slice(start, end)).trim();
+  if (line.endsWith(';')) line = line.slice(0, -1);
+  return JSON.parse(line);
+}
+
+function loadToolsBundle() {
+  if (TOOL_HTML) return Promise.resolve(TOOL_HTML);
+  if (TOOL_LOADING) return TOOL_LOADING;
+  TOOL_LOADING = fetch('./TOOLTOKO3333v3.HTML?v=' + Date.now())
+    .then(function(res){
+      if (!res.ok) throw new Error('HTTP ' + res.status + ' saat memuat TOOLTOKO3333v3.HTML');
+      return res.text();
+    })
+    .then(function(txt){
+      TOOL_HTML = parseToolHtmlFromSource(txt);
+      return TOOL_HTML;
+    })
+    .catch(function(err){
+      TOOL_LOADING = null;
+      throw err;
+    });
+  return TOOL_LOADING;
+}
+
+window.TokoIDB = (function(){
+  var DB_NAME = 'toko_storage_idb_v1', STORE = 'kv', dbPromise = null;
+  var _suppressSync = false;
+  function openDB(){
+    if (dbPromise) return dbPromise;
+    dbPromise = new Promise(function(resolve, reject){
+      if (typeof indexedDB === 'undefined') return reject(new Error('IndexedDB tidak tersedia'));
+      var req = indexedDB.open(DB_NAME, 1);
+      req.onupgradeneeded = function(e){
+        var db = e.target.result;
+        if (!db.objectStoreNames.contains(STORE)) db.createObjectStore(STORE);
+      };
+      req.onsuccess = function(){ resolve(req.result); };
+      req.onerror = function(){ dbPromise = null; reject(req.error || new Error('Gagal membuka IndexedDB')); };
+    });
+    return dbPromise;
+  }
+  function get(key){
+    return openDB().then(function(db){
+      return new Promise(function(resolve, reject){
+        var tx = db.transaction(STORE, 'readonly');
+        var req = tx.objectStore(STORE).get(key);
+        req.onsuccess = function(){
+          if (req.result !== undefined) return resolve(req.result);
+          try {
+            var raw = localStorage.getItem(key);
+            if (raw !== null) {
+              var parsed = JSON.parse(raw);
+              set(key, parsed, true).then(function(){ try { localStorage.removeItem(key); } catch(e){} }).catch(function(){});
+              return resolve(parsed);
+            }
+          } catch(e){}
+          resolve(null);
+        };
+        req.onerror = function(){ reject(req.error); };
+      });
+    }).catch(function(){
+      try { var raw = localStorage.getItem(key); return raw !== null ? JSON.parse(raw) : null; } catch(e){ return null; }
+    });
+  }
+  function set(key, val, silent){
+    return openDB().then(function(db){
+      return new Promise(function(resolve, reject){
+        var tx = db.transaction(STORE, 'readwrite');
+        tx.objectStore(STORE).put(val, key);
+        tx.oncomplete = function(){
+          if (!silent && !_suppressSync && window.GitHubSync) window.GitHubSync.scheduleAutoPush();
+          resolve(true);
+        };
+        tx.onerror = function(){ reject(tx.error || new Error('Gagal menyimpan ke IndexedDB')); };
+      });
+    }).catch(function(err){
+      try {
+        localStorage.setItem(key, JSON.stringify(val));
+        if (!silent && !_suppressSync && window.GitHubSync) window.GitHubSync.scheduleAutoPush();
+        return true;
+      } catch(e){ throw err; }
+    });
+  }
+  function del(key, silent){
+    try { localStorage.removeItem(key); } catch(e){}
+    return openDB().then(function(db){
+      return new Promise(function(resolve){
+        var tx = db.transaction(STORE, 'readwrite');
+        tx.objectStore(STORE).delete(key);
+        tx.oncomplete = function(){
+          if (!silent && !_suppressSync && window.GitHubSync) window.GitHubSync.scheduleAutoPush();
+          resolve(true);
+        };
+        tx.onerror = function(){ resolve(false); };
+      });
+    }).catch(function(){ return false; });
+  }
+  function setSuppress(v){ _suppressSync = !!v; }
+  return { get: get, set: set, del: del, _setSuppress: setSuppress };
+})();
+
+window.GitHubSync = (function(){
+  var CFG_KEY = 'toko_gh_cfg_v1';
+  var pushTimer = null;
+  var busy = false;
+
+  function detectDefaultRepo(){
+    var host = (location.hostname || '').toLowerCase();
+    var path = (location.pathname || '').replace(/^\/+|\/+$/g, '');
+    if (host.endsWith('.github.io')) {
+      var owner = host.slice(0, -'.github.io'.length);
+      var segs = path ? path.split('/') : [];
+      var repo = segs.length && segs[0] && segs[0] !== 'index.html' ? segs[0] : (owner + '.github.io');
+      return { owner: owner, repo: repo };
+    }
+    return { owner: 'aldiput32', repo: 'tools-toko' };
+  }
+
+  function loadCfg(){
+    var def = detectDefaultRepo();
+    var base = {
+      owner: def.owner,
+      repo: def.repo,
+      branch: 'main',
+      path: 'data/toko_db.json',
+      token: '',
+      autoPull: true,
+      autoPush: false
+    };
+    try {
+      var saved = JSON.parse(localStorage.getItem(CFG_KEY) || 'null');
+      if (saved && typeof saved === 'object') {
+        base.owner = saved.owner || base.owner;
+        base.repo = saved.repo || base.repo;
+        base.branch = saved.branch || 'main';
+        base.path = saved.path || 'data/toko_db.json';
+        base.token = saved.token || '';
+        base.autoPull = saved.autoPull !== false;
+        base.autoPush = !!saved.autoPush;
+      }
+    } catch(e){}
+    return base;
+  }
+
+  function saveCfg(cfg){
+    try { localStorage.setItem(CFG_KEY, JSON.stringify(cfg)); } catch(e){}
+  }
+
+  function utf8ToBase64(str){
+    var bytes = new TextEncoder().encode(str);
+    var chunks = [];
+    var step = 0x8000;
+    for (var i = 0; i < bytes.length; i += step) {
+      chunks.push(String.fromCharCode.apply(null, bytes.subarray(i, i + step)));
+    }
+    return btoa(chunks.join(''));
+  }
+
+  function base64ToUtf8(b64){
+    var clean = String(b64 || '').replace(/\s+/g, '');
+    var bin = atob(clean);
+    var bytes = new Uint8Array(bin.length);
+    for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    return new TextDecoder('utf-8').decode(bytes);
+  }
+
+  function setStatus(text, cls){
+    var badge = document.getElementById('ghStatusBadge');
+    if (badge) {
+      badge.textContent = text;
+      badge.className = 'gh-pill ' + (cls || '');
+    }
+  }
+
+  function showModalMsg(text, cls){
+    var el = document.getElementById('ghModalMsg');
+    if (!el) return;
+    el.textContent = text;
+    el.className = 'gh-msg show ' + (cls || '');
+  }
+
+  function setBusy(v){
+    busy = v;
+    ['ghPullBtn','ghPushBtn','ghModalPull','ghModalPush','topGhPull','topGhPush'].forEach(function(id){
+      var b = document.getElementById(id);
+      if (b) b.disabled = v;
+    });
+  }
+
+  function apiHeaders(token, withJson){
+    var h = { 'Accept': 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28' };
+    if (token) h['Authorization'] = 'Bearer ' + token.trim();
+    if (withJson) h['Content-Type'] = 'application/json';
+    return h;
+  }
+
+  function encodePath(p){
+    return String(p || 'data/toko_db.json').replace(/^\/+/, '').split('/').map(encodeURIComponent).join('/');
+  }
+
+  async function pullFromGitHub(silent){
+    var cfg = loadCfg();
+    if (!cfg.owner || !cfg.repo) {
+      if (!silent) { openModal(); showModalMsg('Isi Username/Owner dan Nama Repository GitHub terlebih dahulu.', 'err'); }
+      setStatus('\u2601\ufe0f GitHub: Belum diatur', 'warn');
+      return false;
+    }
+    if (busy) return false;
+    setBusy(true);
+    setStatus('\u23f3 Mengambil data dari GitHub...', 'warn');
+    if (!silent) showModalMsg('Menghubungi GitHub: ' + cfg.owner + '/' + cfg.repo + '...', '');
+    try {
+      var url = 'https://api.github.com/repos/' + encodeURIComponent(cfg.owner) + '/' + encodeURIComponent(cfg.repo)
+        + '/contents/' + encodePath(cfg.path) + '?ref=' + encodeURIComponent(cfg.branch) + '&_t=' + Date.now();
+      var res = await fetch(url, { headers: apiHeaders(cfg.token, false), cache: 'no-store' });
+      if (res.status === 404) {
+        setStatus('\u2601\ufe0f ' + cfg.owner + '/' + cfg.repo + ' (Belum ada data)', 'warn');
+        if (!silent) showModalMsg('File ' + cfg.path + ' belum ada di GitHub. Klik "Simpan ke GitHub" untuk membuatnya pertama kali.', '');
+        setBusy(false);
+        return false;
+      }
+      if (!res.ok) {
+        var errTxt = await res.text();
+        throw new Error('GitHub HTTP ' + res.status + ': ' + errTxt.slice(0, 180));
+      }
+      var meta = await res.json();
+      var rawJson = '';
+      if (meta.content && meta.encoding === 'base64') {
+        rawJson = base64ToUtf8(meta.content);
+      } else if (meta.sha) {
+        var blobUrl = 'https://api.github.com/repos/' + encodeURIComponent(cfg.owner) + '/' + encodeURIComponent(cfg.repo) + '/git/blobs/' + meta.sha;
+        var bRes = await fetch(blobUrl, { headers: apiHeaders(cfg.token, false), cache: 'no-store' });
+        if (!bRes.ok) throw new Error('Gagal unduh file besar (blob HTTP ' + bRes.status + ')');
+        var bJson = await bRes.json();
+        rawJson = base64ToUtf8(bJson.content);
+      } else if (meta.download_url) {
+        var dRes = await fetch(meta.download_url, { cache: 'no-store' });
+        rawJson = await dRes.text();
+      }
+      var db = JSON.parse(rawJson || '{}');
+      window.TokoIDB._setSuppress(true);
+      try {
+        if (Array.isArray(db.stok_snapshots_v1)) {
+          await window.TokoIDB.set('stok_snapshots_v1', db.stok_snapshots_v1, true);
+        }
+        if (db.toko_promo_db_v1 && typeof db.toko_promo_db_v1 === 'object') {
+          await window.TokoIDB.set('toko_promo_db_v1', db.toko_promo_db_v1, true);
+        }
+      } finally {
+        window.TokoIDB._setSuppress(false);
+      }
+      var nSnap = Array.isArray(db.stok_snapshots_v1) ? db.stok_snapshots_v1.length : 0;
+      var nPromo = (db.toko_promo_db_v1 && Array.isArray(db.toko_promo_db_v1.promos)) ? db.toko_promo_db_v1.promos.length : 0;
+      var tm = new Date().toTimeString().slice(0, 5);
+      setStatus('\u2705 Tersinkron (' + nSnap + ' stok, ' + nPromo + ' promo \u00b7 ' + tm + ')', 'ok');
+      showModalMsg('\u2705 Berhasil ambil data dari GitHub! Snapshot stok: ' + nSnap + ', Daftar promo: ' + nPromo + (db.updatedAt ? (' (Update terakhir: ' + new Date(db.updatedAt).toLocaleString('id-ID') + ')') : ''), 'ok');
+      if (CURRENT_TOOL && typeof window._reloadCurrentTool === 'function') {
+        window._reloadCurrentTool();
+      }
+      setBusy(false);
+      return true;
+    } catch(err) {
+      setStatus('\u26a0\ufe0f Gagal ambil dari GitHub', 'err');
+      if (!silent) showModalMsg('\u274c Gagal ambil data: ' + err.message, 'err');
+      setBusy(false);
+      return false;
+    }
+  }
+
+  async function pushToGitHub(silent){
+    var cfg = loadCfg();
+    if (!cfg.owner || !cfg.repo || !cfg.token) {
+      if (!silent) { openModal(); showModalMsg('Untuk menyimpan ke GitHub, isi Owner, Repository, dan GitHub Personal Access Token (PAT) dulu.', 'err'); }
+      return false;
+    }
+    if (busy) return false;
+    setBusy(true);
+    setStatus('\u23f3 Menyimpan ke GitHub...', 'warn');
+    if (!silent) showModalMsg('Menyiapkan data stok & promo untuk disimpan ke GitHub...', '');
+    try {
+      var snaps = await window.TokoIDB.get('stok_snapshots_v1');
+      var promo = await window.TokoIDB.get('toko_promo_db_v1');
+      var payload = {
+        version: 1,
+        updatedAt: new Date().toISOString(),
+        stok_snapshots_v1: Array.isArray(snaps) ? snaps : [],
+        toko_promo_db_v1: (promo && typeof promo === 'object') ? promo : { activeId: '', stockMeta: null, stockItems: [], promos: [] }
+      };
+      var jsonStr = JSON.stringify(payload);
+      var kb = Math.round(jsonStr.length / 1024);
+      var apiUrl = 'https://api.github.com/repos/' + encodeURIComponent(cfg.owner) + '/' + encodeURIComponent(cfg.repo)
+        + '/contents/' + encodePath(cfg.path);
+
+      var sha = null;
+      var checkRes = await fetch(apiUrl + '?ref=' + encodeURIComponent(cfg.branch) + '&_t=' + Date.now(), {
+        headers: apiHeaders(cfg.token, false),
+        cache: 'no-store'
+      });
+      if (checkRes.ok) {
+        var curMeta = await checkRes.json();
+        sha = curMeta.sha || null;
+      } else if (checkRes.status !== 404) {
+        var cErr = await checkRes.text();
+        throw new Error('Cek file gagal (HTTP ' + checkRes.status + '): ' + cErr.slice(0, 160));
+      }
+
+      var body = {
+        message: 'Update data toko (' + payload.stok_snapshots_v1.length + ' stok, ' + (payload.toko_promo_db_v1.promos || []).length + ' promo) - ' + new Date().toLocaleString('id-ID'),
+        content: utf8ToBase64(jsonStr),
+        branch: cfg.branch
+      };
+      if (sha) body.sha = sha;
+
+      var putRes = await fetch(apiUrl, {
+        method: 'PUT',
+        headers: apiHeaders(cfg.token, true),
+        body: JSON.stringify(body)
+      });
+      if (!putRes.ok) {
+        var pErr = await putRes.text();
+        throw new Error('Simpan gagal (HTTP ' + putRes.status + '): ' + pErr.slice(0, 200));
+      }
+      var tm = new Date().toTimeString().slice(0, 5);
+      setStatus('\u2705 Tersimpan di GitHub (' + kb.toLocaleString('id-ID') + ' KB \u00b7 ' + tm + ')', 'ok');
+      showModalMsg('\u2705 Data berhasil disimpan ke GitHub (' + cfg.owner + '/' + cfg.repo + '/' + cfg.path + ', ukuran ' + kb.toLocaleString('id-ID') + ' KB).', 'ok');
+      setBusy(false);
+      return true;
+    } catch(err) {
+      setStatus('\u26a0\ufe0f Gagal simpan ke GitHub', 'err');
+      if (!silent) showModalMsg('\u274c Gagal simpan ke GitHub: ' + err.message, 'err');
+      setBusy(false);
+      return false;
+    }
+  }
+
+  function scheduleAutoPush(){
+    var cfg = loadCfg();
+    if (!cfg.autoPush || !cfg.owner || !cfg.repo || !cfg.token) return;
+    if (pushTimer) clearTimeout(pushTimer);
+    pushTimer = setTimeout(function(){ pushToGitHub(true); }, 2500);
+  }
+
+  function openModal(){
+    var cfg = loadCfg();
+    document.getElementById('ghOwner').value = cfg.owner;
+    document.getElementById('ghRepo').value = cfg.repo;
+    document.getElementById('ghBranch').value = cfg.branch;
+    document.getElementById('ghPath').value = cfg.path;
+    document.getElementById('ghToken').value = cfg.token;
+    document.getElementById('ghAutoPull').checked = cfg.autoPull;
+    document.getElementById('ghAutoPush').checked = cfg.autoPush;
+    document.getElementById('ghModal').classList.add('open');
+  }
+
+  function closeModal(){
+    document.getElementById('ghModal').classList.remove('open');
+  }
+
+  function readFormAndSave(){
+    var cfg = {
+      owner: document.getElementById('ghOwner').value.trim(),
+      repo: document.getElementById('ghRepo').value.trim(),
+      branch: document.getElementById('ghBranch').value.trim() || 'main',
+      path: document.getElementById('ghPath').value.trim() || 'data/toko_db.json',
+      token: document.getElementById('ghToken').value.trim(),
+      autoPull: document.getElementById('ghAutoPull').checked,
+      autoPush: document.getElementById('ghAutoPush').checked
+    };
+    saveCfg(cfg);
+    if (cfg.owner && cfg.repo) {
+      setStatus('\u2601\ufe0f ' + cfg.owner + '/' + cfg.repo + (cfg.token ? ' (Siap Simpan)' : ' (Baca saja)'), 'ok');
+    } else {
+      setStatus('\u2601\ufe0f GitHub: Belum diatur', 'warn');
+    }
+    showModalMsg('\u2705 Pengaturan GitHub tersimpan di browser perangkat ini.', 'ok');
+    return cfg;
+  }
+
+  function init(){
+    var cfg = loadCfg();
+    if (cfg.owner && cfg.repo) {
+      setStatus('\u2601\ufe0f ' + cfg.owner + '/' + cfg.repo, 'ok');
+    }
+    document.getElementById('ghOpenBtn').addEventListener('click', openModal);
+    document.getElementById('ghCloseBtn').addEventListener('click', closeModal);
+    document.getElementById('ghModal').addEventListener('click', function(e){ if (e.target === this) closeModal(); });
+    document.getElementById('ghToggleTok').addEventListener('click', function(){
+      var inp = document.getElementById('ghToken');
+      inp.type = inp.type === 'password' ? 'text' : 'password';
+      this.textContent = inp.type === 'password' ? 'Lihat' : 'Sembunyi';
+    });
+    document.getElementById('ghSaveCfg').addEventListener('click', readFormAndSave);
+    document.getElementById('ghPullBtn').addEventListener('click', function(){ pullFromGitHub(false); });
+    document.getElementById('ghPushBtn').addEventListener('click', function(){ pushToGitHub(false); });
+    document.getElementById('topGhPull').addEventListener('click', function(){ pullFromGitHub(false); });
+    document.getElementById('topGhPush').addEventListener('click', function(){ pushToGitHub(false); });
+    document.getElementById('ghModalPull').addEventListener('click', function(){ readFormAndSave(); pullFromGitHub(false); });
+    document.getElementById('ghModalPush').addEventListener('click', function(){ readFormAndSave(); pushToGitHub(false); });
+
+    if (cfg.autoPull && cfg.owner && cfg.repo) {
+      pullFromGitHub(true);
+    }
+  }
+
+  return { init: init, pull: pullFromGitHub, push: pushToGitHub, scheduleAutoPush: scheduleAutoPush, openModal: openModal };
+})();
+
+(function(){
+  var home = document.getElementById('home');
+  var tool = document.getElementById('tool');
+  var frameWrap = document.getElementById('frameWrap');
+  var toolTitle = document.getElementById('toolTitle');
+  var names = {};
+  document.querySelectorAll('.crumb-name').forEach(function(el){ names[el.getAttribute('data-name')] = el.textContent; });
+
+  function renderToolFrame(key){
+    var html = TOOL_HTML && TOOL_HTML[key];
+    if (!html) return;
+    CURRENT_TOOL = key;
+    html = html.replace(/<\\\/script>/gi, '<\/' + 'script>');
+    frameWrap.innerHTML = '';
+    var iframe = document.createElement('iframe');
+    iframe.className = 'toolframe';
+    iframe.title = names[key] || 'Tool';
+    iframe.setAttribute('allow', 'camera *; microphone *');
+    frameWrap.appendChild(iframe);
+
+    var doc = iframe.contentDocument || iframe.contentWindow.document;
+    doc.open();
+    doc.write('<' + 'script>var XLSX = (window.parent && window.parent.XLSX) || window.XLSX; window.XLSX = XLSX; var TokoIDB = (window.parent && window.parent.TokoIDB) || window.TokoIDB; window.TokoIDB = TokoIDB;<' + '/script>');
+    doc.write(html);
+    doc.close();
+    try {
+      if (iframe.contentWindow) {
+        iframe.contentWindow.XLSX = window.XLSX;
+        iframe.contentWindow.TokoIDB = window.TokoIDB;
+      }
+    } catch(e){}
+  }
+
+  window._reloadCurrentTool = function(){
+    if (CURRENT_TOOL && TOOL_HTML && TOOL_HTML[CURRENT_TOOL]) {
+      renderToolFrame(CURRENT_TOOL);
+    }
+  };
+
+  function openTool(key){
+    toolTitle.textContent = names[key] || '';
+    home.style.display = 'none';
+    tool.style.display = 'flex';
+    document.title = (names[key] || 'Tool') + ' \u00b7 Pusat Tools';
+    window.scrollTo(0, 0);
+    if (location.hash !== '#' + key) location.hash = key;
+
+    if (TOOL_HTML && TOOL_HTML[key]) {
+      renderToolFrame(key);
+      return;
+    }
+
+    frameWrap.innerHTML = '<div style="padding:36px;text-align:center;color:#475569;font-size:15px">Memuat modul tool...</div>';
+    loadToolsBundle().then(function(){
+      if (!TOOL_HTML[key]) {
+        frameWrap.innerHTML = '<div style="padding:36px;text-align:center;color:#b91c1c">Tool tidak ditemukan di bundle.</div>';
+        return;
+      }
+      renderToolFrame(key);
+    }).catch(function(err){
+      var isFile = location.protocol === 'file:';
+      frameWrap.innerHTML = '<div style="max-width:560px;margin:40px auto;background:#fff;padding:24px;border-radius:14px;border:1px solid #e2e8f0;text-align:center">'
+        + '<h3 style="margin:0 0 8px;color:#b91c1c">Gagal memuat TOOLTOKO3333v3.HTML</h3>'
+        + '<p style="font-size:13.5px;color:#475569;line-height:1.6">'
+        + (isFile
+            ? 'Kamu membuka <b>index.html</b> langsung dari file lokal (file://), sehingga browser memblokir pemuatan otomatis. Upload folder ini bersama <b>TOOLTOKO3333v3.HTML</b> ke GitHub Pages, atau pilih file <b>TOOLTOKO3333v3.HTML</b> secara manual di bawah untuk uji lokal:'
+            : 'Pastikan file <b>TOOLTOKO3333v3.HTML</b> sudah ikut diupload di folder yang sama dengan <b>index.html</b> pada repository GitHub kamu.<br><small>(' + err.message + ')</small>')
+        + '</p>'
+        + '<input type="file" id="manualBundleInp" accept=".html,.htm" style="margin-top:8px">'
+        + '</div>';
+      var inp = document.getElementById('manualBundleInp');
+      if (inp) inp.addEventListener('change', function(){
+        var f = inp.files && inp.files[0];
+        if (!f) return;
+        f.text().then(function(txt){
+          TOOL_HTML = parseToolHtmlFromSource(txt);
+          renderToolFrame(key);
+        }).catch(function(e){ alert('File tidak valid: ' + e.message); });
+      });
+    });
+  }
+
+  function goHome(){
+    CURRENT_TOOL = null;
+    tool.style.display = 'none';
+    frameWrap.innerHTML = '';
+    home.style.display = 'block';
+    document.title = 'Pusat Tools \u00b7 Toko (Online GitHub)';
+    if (location.hash) history.replaceState(null, '', location.pathname + location.search);
+  }
+
+  document.querySelectorAll('[data-open]').forEach(function(btn){
+    btn.addEventListener('click', function(){ openTool(btn.getAttribute('data-open')); });
+  });
+  document.getElementById('backBtn').addEventListener('click', goHome);
+  window.addEventListener('popstate', function(){
+    var k = location.hash.replace('#', '');
+    if (k && names[k]) openTool(k); else goHome();
+  });
+
+  window.GitHubSync.init();
+  if (location.protocol !== 'file:') { loadToolsBundle().catch(function(){}); }
+
+  var k0 = location.hash.replace('#', '');
+  if (k0 && names[k0]) openTool(k0);
+})();
+</script>
+</body>
+</html>

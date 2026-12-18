@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "updatedAt": null,
+  "stok_snapshots_v1": [],
+  "toko_promo_db_v1": {
+    "activeId": "",
+    "stockMeta": null,
+    "stockItems": [],
+    "promos": []
+  }
+}
+
