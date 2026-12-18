@@ -253,7 +253,7 @@
       </div>
     </div>
     <label class="gh-chk"><input type="checkbox" id="ghAutoPull" checked> Auto-ambil data dari GitHub saat web dibuka</label>
-    <label class="gh-chk"><input type="checkbox" id="ghAutoPush"> Auto-simpan ke GitHub otomatis tiap ada perubahan stok / promo</label>
+    <label class="gh-chk"><input type="checkbox" id="ghAutoPush" checked> Auto-simpan ke GitHub otomatis tiap ada perubahan stok / promo</label>
     <div class="gh-actions">
       <button type="button" class="gh-a-save" id="ghSaveCfg">&#128190; Simpan Pengaturan</button>
       <button type="button" class="gh-a-pull" id="ghModalPull">&#11015;&#65039; Ambil Data</button>
@@ -407,21 +407,16 @@ window.GitHubSync = (function(){
     return { owner: 'aldiput32', repo: 'tools-toko' };
   }
 
-  function detectDefaultPath(){
-    var p = (location.pathname || '').toLowerCase();
-    return p.indexOf('/github-upload') !== -1 ? 'github-upload/data/toko_db.json' : 'data/toko_db.json';
-  }
-
   function loadCfg(){
     var def = detectDefaultRepo();
     var base = {
       owner: def.owner,
       repo: def.repo,
       branch: 'main',
-      path: detectDefaultPath(),
+      path: 'data/toko_db.json',
       token: '',
       autoPull: true,
-      autoPush: false
+      autoPush: true
     };
     try {
       var saved = JSON.parse(localStorage.getItem(CFG_KEY) || 'null');
@@ -432,7 +427,7 @@ window.GitHubSync = (function(){
         base.path = saved.path || 'data/toko_db.json';
         base.token = saved.token || '';
         base.autoPull = saved.autoPull !== false;
-        base.autoPush = !!saved.autoPush;
+        base.autoPush = saved.autoPush !== false;
       }
     } catch(e){}
     return base;
