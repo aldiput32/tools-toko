@@ -58,6 +58,11 @@
   .gh-msg.show{display:block}
   .gh-msg.ok{background:#f0fdf4;border-color:#86efac;color:#166534}
   .gh-msg.err{background:#fef2f2;border-color:#fca5a5;color:#991b1b}
+  .gh-toast{position:fixed;right:16px;bottom:16px;max-width:380px;background:#0f172a;color:#fff;padding:11px 15px;border-radius:11px;font-size:13px;font-weight:600;box-shadow:0 12px 32px rgba(15,23,42,.35);z-index:1200;display:none;line-height:1.45;border:1px solid rgba(255,255,255,.15)}
+  .gh-toast.show{display:block}
+  .gh-toast.ok{background:#166534;border-color:#4ade80}
+  .gh-toast.err{background:#991b1b;border-color:#f87171}
+  .gh-toast.warn{background:#92400e;border-color:#fbbf24}
 
   .wrap{max-width:1040px;margin:0 auto;padding:0 22px 56px;position:relative;z-index:2}
   .grid{margin-top:-44px;display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:20px}
@@ -258,6 +263,7 @@
     <div class="gh-msg" id="ghModalMsg"></div>
   </div>
 </div>
+<div class="gh-toast" id="ghToast"></div>
 
 <div hidden>
 <span class="crumb-name" data-name="stok">Bot Stok</span>
@@ -401,13 +407,18 @@ window.GitHubSync = (function(){
     return { owner: 'aldiput32', repo: 'tools-toko' };
   }
 
+  function detectDefaultPath(){
+    var p = (location.pathname || '').toLowerCase();
+    return p.indexOf('/github-upload') !== -1 ? 'github-upload/data/toko_db.json' : 'data/toko_db.json';
+  }
+
   function loadCfg(){
     var def = detectDefaultRepo();
     var base = {
       owner: def.owner,
       repo: def.repo,
       branch: 'main',
-      path: 'data/toko_db.json',
+      path: detectDefaultPath(),
       token: '',
       autoPull: true,
       autoPush: false
@@ -449,6 +460,16 @@ window.GitHubSync = (function(){
     return new TextDecoder('utf-8').decode(bytes);
   }
 
+  var toastTimer = null;
+  function showToast(text, cls, ms){
+    var t = document.getElementById('ghToast');
+    if (!t) return;
+    t.textContent = text;
+    t.className = 'gh-toast show ' + (cls || '');
+    if (toastTimer) clearTimeout(toastTimer);
+    if (ms !== 0) toastTimer = setTimeout(function(){ t.className = 'gh-toast'; }, ms || 4500);
+  }
+
   function setStatus(text, cls){
     var badge = document.getElementById('ghStatusBadge');
     if (badge) {
@@ -483,6 +504,29 @@ window.GitHubSync = (function(){
     return String(p || 'data/toko_db.json').replace(/^\/+/, '').split('/').map(encodeURIComponent).join('/');
   }
 
+  async function findFileMeta(cfg){
+    var clean = String(cfg.path || 'data/toko_db.json').replace(/^\/+|\/+$/g, '');
+    var parts = clean.split('/');
+    var fileName = parts.pop();
+    var dirPath = parts.join('/');
+    var dirUrl = 'https://api.github.com/repos/' + encodeURIComponent(cfg.owner) + '/' + encodeURIComponent(cfg.repo)
+      + '/contents' + (dirPath ? ('/' + encodePath(dirPath)) : '') + '?ref=' + encodeURIComponent(cfg.branch) + '&_t=' + Date.now();
+    var res = await fetch(dirUrl, { headers: apiHeaders(cfg.token, false), cache: 'no-store' });
+    if (res.status === 404) return null;
+    if (!res.ok) {
+      var errTxt = await res.text();
+      throw new Error('GitHub HTTP ' + res.status + ': ' + errTxt.slice(0, 180));
+    }
+    var list = await res.json();
+    if (Array.isArray(list)) {
+      for (var i = 0; i < list.length; i++) {
+        if (list[i] && list[i].name === fileName) return list[i];
+      }
+      return null;
+    }
+    return (list && list.sha) ? list : null;
+  }
+
   async function pullFromGitHub(silent){
     var cfg = loadCfg();
     if (!cfg.owner || !cfg.repo) {
@@ -493,34 +537,34 @@ window.GitHubSync = (function(){
     if (busy) return false;
     setBusy(true);
     setStatus('\u23f3 Mengambil data dari GitHub...', 'warn');
-    if (!silent) showModalMsg('Menghubungi GitHub: ' + cfg.owner + '/' + cfg.repo + '...', '');
+    if (!silent) {
+      showModalMsg('Menghubungi GitHub: ' + cfg.owner + '/' + cfg.repo + '...', '');
+      showToast('\u23f3 Mengambil data dari GitHub...', 'warn', 0);
+    }
     try {
-      var url = 'https://api.github.com/repos/' + encodeURIComponent(cfg.owner) + '/' + encodeURIComponent(cfg.repo)
-        + '/contents/' + encodePath(cfg.path) + '?ref=' + encodeURIComponent(cfg.branch) + '&_t=' + Date.now();
-      var res = await fetch(url, { headers: apiHeaders(cfg.token, false), cache: 'no-store' });
-      if (res.status === 404) {
+      var meta = await findFileMeta(cfg);
+      if (!meta || !meta.sha) {
         setStatus('\u2601\ufe0f ' + cfg.owner + '/' + cfg.repo + ' (Belum ada data)', 'warn');
-        if (!silent) showModalMsg('File ' + cfg.path + ' belum ada di GitHub. Klik "Simpan ke GitHub" untuk membuatnya pertama kali.', '');
+        if (!silent) {
+          showModalMsg('File ' + cfg.path + ' belum ada di GitHub. Klik "Simpan ke GitHub" untuk membuatnya pertama kali.', '');
+          showToast('\u2601\ufe0f File ' + cfg.path + ' belum ada di GitHub.', 'warn', 4000);
+        }
         setBusy(false);
         return false;
       }
-      if (!res.ok) {
-        var errTxt = await res.text();
-        throw new Error('GitHub HTTP ' + res.status + ': ' + errTxt.slice(0, 180));
-      }
-      var meta = await res.json();
+      var blobUrl = 'https://api.github.com/repos/' + encodeURIComponent(cfg.owner) + '/' + encodeURIComponent(cfg.repo) + '/git/blobs/' + meta.sha + '?_t=' + Date.now();
+      var bRes = await fetch(blobUrl, { headers: apiHeaders(cfg.token, false), cache: 'no-store' });
       var rawJson = '';
-      if (meta.content && meta.encoding === 'base64') {
-        rawJson = base64ToUtf8(meta.content);
-      } else if (meta.sha) {
-        var blobUrl = 'https://api.github.com/repos/' + encodeURIComponent(cfg.owner) + '/' + encodeURIComponent(cfg.repo) + '/git/blobs/' + meta.sha;
-        var bRes = await fetch(blobUrl, { headers: apiHeaders(cfg.token, false), cache: 'no-store' });
-        if (!bRes.ok) throw new Error('Gagal unduh file besar (blob HTTP ' + bRes.status + ')');
+      if (bRes.ok) {
         var bJson = await bRes.json();
         rawJson = base64ToUtf8(bJson.content);
       } else if (meta.download_url) {
-        var dRes = await fetch(meta.download_url, { cache: 'no-store' });
+        var dRes = await fetch(meta.download_url + '?_t=' + Date.now(), { cache: 'no-store' });
+        if (!dRes.ok) throw new Error('Gagal unduh file (HTTP ' + dRes.status + ')');
         rawJson = await dRes.text();
+      } else {
+        var bErr = await bRes.text();
+        throw new Error('Gagal baca blob (HTTP ' + bRes.status + '): ' + bErr.slice(0, 160));
       }
       var db = JSON.parse(rawJson || '{}');
       window.TokoIDB._setSuppress(true);
@@ -539,6 +583,7 @@ window.GitHubSync = (function(){
       var tm = new Date().toTimeString().slice(0, 5);
       setStatus('\u2705 Tersinkron (' + nSnap + ' stok, ' + nPromo + ' promo \u00b7 ' + tm + ')', 'ok');
       showModalMsg('\u2705 Berhasil ambil data dari GitHub! Snapshot stok: ' + nSnap + ', Daftar promo: ' + nPromo + (db.updatedAt ? (' (Update terakhir: ' + new Date(db.updatedAt).toLocaleString('id-ID') + ')') : ''), 'ok');
+      if (!silent) showToast('\u2705 Data berhasil diambil (' + nSnap + ' stok, ' + nPromo + ' promo)', 'ok', 4000);
       if (CURRENT_TOOL && typeof window._reloadCurrentTool === 'function') {
         window._reloadCurrentTool();
       }
@@ -546,7 +591,10 @@ window.GitHubSync = (function(){
       return true;
     } catch(err) {
       setStatus('\u26a0\ufe0f Gagal ambil dari GitHub', 'err');
-      if (!silent) showModalMsg('\u274c Gagal ambil data: ' + err.message, 'err');
+      if (!silent) {
+        showModalMsg('\u274c Gagal ambil data: ' + err.message, 'err');
+        showToast('\u274c Gagal ambil dari GitHub: ' + err.message, 'err', 7000);
+      }
       setBusy(false);
       return false;
     }
@@ -562,6 +610,7 @@ window.GitHubSync = (function(){
     setBusy(true);
     setStatus('\u23f3 Menyimpan ke GitHub...', 'warn');
     if (!silent) showModalMsg('Menyiapkan data stok & promo untuk disimpan ke GitHub...', '');
+    showToast('\u23f3 Menyimpan data ke GitHub...', 'warn', 0);
     try {
       var snaps = await window.TokoIDB.get('stok_snapshots_v1');
       var promo = await window.TokoIDB.get('toko_promo_db_v1');
@@ -576,18 +625,8 @@ window.GitHubSync = (function(){
       var apiUrl = 'https://api.github.com/repos/' + encodeURIComponent(cfg.owner) + '/' + encodeURIComponent(cfg.repo)
         + '/contents/' + encodePath(cfg.path);
 
-      var sha = null;
-      var checkRes = await fetch(apiUrl + '?ref=' + encodeURIComponent(cfg.branch) + '&_t=' + Date.now(), {
-        headers: apiHeaders(cfg.token, false),
-        cache: 'no-store'
-      });
-      if (checkRes.ok) {
-        var curMeta = await checkRes.json();
-        sha = curMeta.sha || null;
-      } else if (checkRes.status !== 404) {
-        var cErr = await checkRes.text();
-        throw new Error('Cek file gagal (HTTP ' + checkRes.status + '): ' + cErr.slice(0, 160));
-      }
+      var curMeta = await findFileMeta(cfg);
+      var sha = (curMeta && curMeta.sha) ? curMeta.sha : null;
 
       var body = {
         message: 'Update data toko (' + payload.stok_snapshots_v1.length + ' stok, ' + (payload.toko_promo_db_v1.promos || []).length + ' promo) - ' + new Date().toLocaleString('id-ID'),
@@ -608,11 +647,13 @@ window.GitHubSync = (function(){
       var tm = new Date().toTimeString().slice(0, 5);
       setStatus('\u2705 Tersimpan di GitHub (' + kb.toLocaleString('id-ID') + ' KB \u00b7 ' + tm + ')', 'ok');
       showModalMsg('\u2705 Data berhasil disimpan ke GitHub (' + cfg.owner + '/' + cfg.repo + '/' + cfg.path + ', ukuran ' + kb.toLocaleString('id-ID') + ' KB).', 'ok');
+      showToast('\u2705 Tersimpan ke GitHub (' + kb.toLocaleString('id-ID') + ' KB)', 'ok', 4500);
       setBusy(false);
       return true;
     } catch(err) {
       setStatus('\u26a0\ufe0f Gagal simpan ke GitHub', 'err');
-      if (!silent) showModalMsg('\u274c Gagal simpan ke GitHub: ' + err.message, 'err');
+      showModalMsg('\u274c Gagal simpan ke GitHub: ' + err.message, 'err');
+      showToast('\u274c Gagal simpan: ' + err.message, 'err', 8000);
       setBusy(false);
       return false;
     }
