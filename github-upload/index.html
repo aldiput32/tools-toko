@@ -1147,23 +1147,51 @@
             + '/contents/' + encodePath(cfg.path);
 
           var curMeta = await findFileMeta(cfg);
-          var sha = (curMeta && curMeta.sha) ? curMeta.sha : null;
+          var sha = (curMeta && curMeta.sha) ? curMeta.sha : (lastSyncedSha || null);
 
-          var body = {
-            message: 'Update data toko (' + payload.stok_snapshots_v1.length + ' stok, ' + (payload.toko_promo_db_v1.promos || []).length + ' promo) - ' + new Date().toLocaleString('id-ID'),
-            content: utf8ToBase64(jsonStr),
-            branch: cfg.branch
-          };
-          if (sha) body.sha = sha;
+          var putRes = null;
+          var pErr = '';
+          for (var attempt = 0; attempt < 3; attempt++) {
+            var body = {
+              message: 'Update data toko (' + payload.stok_snapshots_v1.length + ' stok, ' + (payload.toko_promo_db_v1.promos || []).length + ' promo) - ' + new Date().toLocaleString('id-ID'),
+              content: utf8ToBase64(jsonStr),
+              branch: cfg.branch
+            };
+            if (sha) body.sha = sha;
 
-          var putRes = await fetch(apiUrl, {
-            method: 'PUT',
-            headers: apiHeaders(cfg.token, true),
-            body: JSON.stringify(body)
-          });
-          if (!putRes.ok) {
-            var pErr = await putRes.text();
-            throw new Error('Simpan gagal (HTTP ' + putRes.status + '): ' + pErr.slice(0, 200));
+            putRes = await fetch(apiUrl, {
+              method: 'PUT',
+              headers: apiHeaders(cfg.token, true),
+              body: JSON.stringify(body)
+            });
+            if (putRes.ok) break;
+            pErr = await putRes.text();
+            if (putRes.status === 409 && attempt < 2) {
+              await new Promise(function (r) { setTimeout(r, 1200); });
+              try {
+                var freshMeta = await findFileMeta(cfg);
+                if (freshMeta && freshMeta.sha && freshMeta.sha !== sha) {
+                  sha = freshMeta.sha;
+                } else {
+                  var refRes = await fetch('https://api.github.com/repos/' + encodeURIComponent(cfg.owner) + '/' + encodeURIComponent(cfg.repo) + '/git/ref/heads/' + encodeURIComponent(cfg.branch) + '?_t=' + Date.now(), { headers: apiHeaders(cfg.token, false), cache: 'no-store' });
+                  if (refRes.ok) {
+                    var refJ = await refRes.json();
+                    var treeRes = await fetch('https://api.github.com/repos/' + encodeURIComponent(cfg.owner) + '/' + encodeURIComponent(cfg.repo) + '/git/trees/' + refJ.object.sha + '?recursive=1&_t=' + Date.now(), { headers: apiHeaders(cfg.token, false), cache: 'no-store' });
+                    if (treeRes.ok) {
+                      var treeJ = await treeRes.json();
+                      var targetP = String(cfg.path || 'data/toko_db.json').replace(/^\/+|\/+$/g, '');
+                      var hit = (treeJ.tree || []).find(function (t) { return t.path === targetP; });
+                      if (hit && hit.sha) sha = hit.sha;
+                    }
+                  }
+                }
+              } catch (e) {}
+              continue;
+            }
+            break;
+          }
+          if (!putRes || !putRes.ok) {
+            throw new Error('Simpan gagal (HTTP ' + (putRes ? putRes.status : '?') + '): ' + pErr.slice(0, 200));
           }
           try {
             var putJson = await putRes.json();
